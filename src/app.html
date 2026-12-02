@@ -181,7 +181,8 @@ const ST=["Not started","In progress","Blocked","Complete"];
 const SC={"Not started":"not","In progress":"prog","Blocked":"block","Complete":"done"};
 const SCOL={"Not started":"#DBDBD3","In progress":"#B19045","Blocked":"#B23A32","Complete":"#083045"};
 const OWN=DATA.owners, PH=DATA.phases, A=DATA.actions;
-let REC={}, LOG=[], CAN=false, view="dash";
+let REC={}, LOG=[], CAN=false, view="dash", PENDING=false;
+const MSG={}; // id -> html of the last save message
 const $=s=>document.querySelector(s), esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
 const pd=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
@@ -308,14 +309,15 @@ function renderTable(){
        <td class="own">${esc(OWN[a.owner])}</td>
        <td class="due">${fd(a.due)}${late(a)?`<br><span class="tag late">Overdue</span>`:""}</td>
        <td><select data-f="status" aria-label="Status for ${a.id}">${ST.map(s=>`<option${s===st?" selected":""}>${s}</option>`).join("")}</select>
-         <div class="meta">${r.by?`${esc(r.by)}, ${new Date(r.at).toLocaleDateString("en-AU",{day:"numeric",month:"short"})}`:""}</div><div class="msg"></div></td>
+         <div class="meta">${r.by?`${esc(r.by)}, ${new Date(r.at).toLocaleDateString("en-AU",{day:"numeric",month:"short"})}`:""}</div><div class="msg">${MSG[a.id]||""}</div></td>
        <td><input type="date" data-f="done" value="${esc(r.done||"")}" aria-label="Completed date for ${a.id}"></td>
        <td><textarea data-f="note" maxlength="500" placeholder="Progress, evidence location, blockers" aria-label="Notes for ${a.id}">${esc(r.note||"")}</textarea></td></tr>`;}}
   tb.innerHTML=h||`<tr><td colspan="7" class="empty">No actions match the filters.</td></tr>`;
   document.body.classList.toggle("ro",!CAN);
 }
 $("#tbl").addEventListener("change",async e=>{
-  const f=e.target.dataset.f;if(!f)return;const tr=e.target.closest("tr"),id=tr.dataset.id,msg=tr.querySelector(".msg");
+  const f=e.target.dataset.f;if(!f)return;const tr=e.target.closest("tr"),id=tr.dataset.id;
+  const show=h=>{MSG[id]=h;const m=document.querySelector(`tr[data-id="${id}"] .msg`);if(m)m.innerHTML=h};
   const who=me.value.trim();if(!who){alert("Enter your name at the top of the page before saving.");me.focus();renderTable();return}
   const old=REC[id]||{},rec={status:old.status||"Not started",done:old.done||"",note:old.note||""};
   rec[f]=e.target.value;
@@ -324,9 +326,9 @@ $("#tbl").addEventListener("change",async e=>{
   if(f==="done"&&rec.done&&rec.status!=="Complete")rec.status="Complete";
   rec.by=who.slice(0,40);rec.at=new Date().toISOString();
   const what=f==="note"?"Note: "+rec.note.slice(0,120):f==="done"?"Completed on "+(rec.done||"(cleared)"):"Status: "+(old.status||"Not started")+" → "+rec.status;
-  msg.innerHTML=`<span class="saved">Saving&hellip;</span>`;
-  try{await B.save(id,rec,{id,by:rec.by,at:rec.at,what:what.slice(0,200)});msg.innerHTML=`<span class="saved">Saved</span>`;}
-  catch(err){msg.innerHTML=`<span class="err">Not saved. Reload and enter the password again.</span>`;console.warn(err)}
+  show(`<span class="saved">Saving&hellip;</span>`);
+  try{await B.save(id,rec,{id,by:rec.by,at:rec.at,what:what.slice(0,200)});show(`<span class="saved">Saved</span>`);setTimeout(()=>{if(MSG[id]&&MSG[id].includes("Saved"))show("")},6000);}
+  catch(err){show(`<span class="err">Not saved. Reload and enter the password again.</span>`);console.warn(err)}
 });
 $("#csv").addEventListener("click",()=>{
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
@@ -351,7 +353,9 @@ function render(){
   else if(view==="track")renderTable();else renderLog();
 }
 
-B.onActions(recs=>{REC=recs;render()});
+const typing=()=>{const a=document.activeElement;return view==="track"&&a&&a.closest&&a.closest("#tbl")&&a.tagName==="TEXTAREA"};
+B.onActions(recs=>{REC=recs;if(typing()){PENDING=true;return}render()});
+document.addEventListener("focusout",()=>setTimeout(()=>{if(PENDING&&!typing()){PENDING=false;render()}},0));
 B.onLog(l=>{LOG=l;if(view==="log")renderLog()});
 B.ready.then(ok=>{CAN=ok;const c=$("#conn");c.textContent=ok?"Live: changes save for everyone":"Read only: not connected";c.classList.toggle("off",!ok);render()});
 render();

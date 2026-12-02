@@ -70,10 +70,10 @@ svg text{font-family:inherit;fill:var(--ink)}
 .tbl .t{font-weight:700;color:var(--navy)}
 .tbl details summary{cursor:pointer;color:var(--muted);font-size:12px;margin-top:3px}
 .tbl details p{margin:6px 0 0;font-size:12.5px}
-.tbl .own{font-size:12px;font-weight:600;white-space:nowrap}
+.tbl .own{font-size:12px;font-weight:600}
 .tbl .due{white-space:nowrap;font-variant-numeric:tabular-nums}
-.tbl select,.tbl input[type=date]{padding:5px 6px;border:1px solid var(--line);border-radius:4px;background:#fff;max-width:140px}
-.tbl textarea{width:100%;min-width:180px;min-height:38px;padding:5px 7px;border:1px solid var(--line);border-radius:4px;resize:vertical;font-size:12.5px}
+.tbl select,.tbl input[type=date]{padding:5px 6px;border:1px solid var(--line);border-radius:4px;background:#fff;max-width:124px}
+.tbl textarea{width:100%;min-width:150px;min-height:38px;padding:5px 7px;border:1px solid var(--line);border-radius:4px;resize:vertical;font-size:12.5px}
 .tbl .meta{font-size:11px;color:var(--muted);margin-top:3px}
 .tbl tr.late td.due{color:var(--bad);font-weight:700}
 .saved{color:var(--river);font-size:11px;font-weight:700}
@@ -160,7 +160,7 @@ svg text{font-family:inherit;fill:var(--ink)}
       <div class="tools"><button class="btn" id="csv">Download as Excel (CSV)</button></div>
     </div>
     <div class="wrap"><table class="tbl" id="tbl">
-      <thead><tr><th style="width:52px">No.</th><th>Action</th><th style="width:118px">Owner</th><th style="width:92px">Due</th><th style="width:150px">Status</th><th style="width:150px">Completed on</th><th style="width:230px">Notes</th></tr></thead>
+      <thead><tr><th style="width:52px">No.</th><th>Action</th><th style="width:110px">Owner</th><th style="width:88px">Due</th><th style="width:132px">Status</th><th style="width:136px">Completed on</th><th style="width:200px">Notes</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </section>
@@ -268,9 +268,10 @@ function burn(list){
   s+=`<path d="${ap.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join("")}" fill="none" stroke="#083045" stroke-width="2.5"/>`;
   s+=`<line x1="${X(td)}" x2="${X(td)}" y1="${T}" y2="${H-Bm}" stroke="#B23A32" stroke-width="1.5"/><text x="${X(td)+5}" y="${T+10}" font-size="11" style="fill:#B23A32" font-weight="700">Today</text>`;
   const planNow=dues.filter(d=>d<=td).length;
-  const hiDone=c>=planNow,gap=Math.abs(Y(c)-Y(planNow))<16,yD=Y(c)+(gap?(hiDone?-8:8):4),yP=Math.min(Y(planNow)+(gap?(hiDone?8:-8):4),H-Bm-8);
   s+=`<circle cx="${X(td)}" cy="${Y(planNow)}" r="5" fill="#B19045" stroke="#fff" stroke-width="2"/><circle cx="${X(td)}" cy="${Y(c)}" r="5" fill="#083045" stroke="#fff" stroke-width="2"/>`;
-  s+=`<text x="${X(td)+10}" y="${yD+4}" font-size="12" font-weight="700">${c} complete</text><text x="${X(td)+10}" y="${yP+4}" font-size="12" font-weight="700" style="fill:#7A5E1F">${planNow} due by today</text>`;
+  const lab=(y,txt,col)=>`<text x="${X(td)+10}" y="${Math.max(T+12,Math.min(y,H-Bm-6))}" font-size="12" font-weight="700" style="fill:${col}">${txt}</text>`;
+  if(Math.abs(Y(c)-Y(planNow))<16){const y=Math.min(Y(c),Y(planNow))-8;s+=lab(y,`${c} complete \u00b7 ${planNow} due by today`,"#333334")}
+  else{s+=lab(Y(c)+4,`${c} complete`,"#333334")+lab(Y(planNow)+4,`${planNow} due by today`,"#7A5E1F")}
   // phase deadlines
   for(const p of PH){if(!list.some(a=>a.phase===p.id))continue;const x=X(pd(p.by));s+=`<line x1="${x}" x2="${x}" y1="${H-Bm}" y2="${T}" stroke="#DBDBD3" stroke-dasharray="2 3"/>`}
   // hover columns per month

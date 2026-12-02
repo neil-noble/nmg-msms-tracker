@@ -1,0 +1,40 @@
+"""Local check of private/preview.html (browser-only storage): enter a name, change statuses through the UI,
+then screenshot the dashboard, tracker and history. Usage: python -I tools/preview_check.py <outdir>"""
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = Path(sys.argv[1])
+OUT.mkdir(parents=True, exist_ok=True)
+errors = []
+with sync_playwright() as pw:
+    br = pw.chromium.launch()
+    pg = br.new_page(viewport={"width": 1280, "height": 900})
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    pg.goto((ROOT / "private" / "preview.html").as_uri())
+    pg.fill("#me", "Test User")
+    pg.dispatch_event("#me", "change")
+    pg.click("text=Action tracker")
+    for aid, st in [("A01", "Complete"), ("A03", "Complete"), ("A02", "In progress"), ("A07", "Blocked"), ("A08", "In progress")]:
+        pg.select_option(f'tr[data-id="{aid}"] select[data-f="status"]', st)
+        pg.wait_for_timeout(150)
+    pg.fill('tr[data-id="A07"] textarea', "Waiting on CFO decision")
+    pg.dispatch_event('tr[data-id="A07"] textarea', "change")
+    pg.wait_for_timeout(200)
+    pg.screenshot(path=str(OUT / "tracker.png"), full_page=True)
+    pg.click("text=Dashboard")
+    pg.wait_for_timeout(300)
+    pg.screenshot(path=str(OUT / "dashboard.png"), full_page=True)
+    print("dashboard height", pg.evaluate("document.documentElement.scrollHeight"))
+    pg.click("text=Change history")
+    pg.wait_for_timeout(200)
+    print("log rows", pg.locator("#logt tbody tr").count())
+    pg.click("text=Dashboard")
+    pg.select_option("#fOwner", "HSM")
+    pg.wait_for_timeout(200)
+    print("HSM kpi:", pg.inner_text(".kpi.hero .s"))
+    br.close()
+print("errors:", errors or "none")
